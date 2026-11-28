@@ -1,0 +1,2 @@
+# Throwaway test CA, not a server key
+@cert-authority *.example.com ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCpTD2++wnotuMsO8O2PFPEVK8CQ0aoINOOmf6wt5RBH8Nv4xWCoHFPrJoTZKHi9IFtAJJXhEaOL3Rvsdfd438V9+ZbRyUepGXMQppTPbViq2IhQX6xrCQ7NbiTMzk2ypFV3n1b8u+XqZ5lj8vDEsjH7u5uli0RGrmJUXwF/9LIjjpA4VBuHj+VqQoJ7eHs2tB9lVU1FgMA+7k9dhy4vWc58zk81WFRcV5dXIVKr4R3h8ze3YgSzIqCJHrIJFFbKSsWvNDU+jWLf4XNWQ68Syj9h+zOIOpV8xFAt7q/RZ5tv9WT/6qRJ0fPErU5udpQz1ZebaWNZ3xBxUsxTserkzF1 example.com-test-ca

@@ -12,12 +12,21 @@ module SSHKit
           @path = File.expand_path(path)
           @hosts_keys = nil
           @mutex = Mutex.new
+          @marker_keys = {}
+          @revoked_keys = {}
         end
 
-        def keys_for(hostlist)
+        def keys_for(hostlist, options = {})
           keys, hashes = hosts_keys, hosts_hashes
           parse_file unless keys && hashes
           keys, hashes = hosts_keys, hosts_hashes
+
+          if @has_markers
+            cache_key = [hostlist, options[:check_host_ip]]
+            return @mutex.synchronize do
+              @marker_keys[cache_key] ||= net_ssh_known_hosts.keys_for(hostlist, options)
+            end
+          end
 
           host_names = hostlist.split(',')
 
@@ -35,7 +44,20 @@ module SSHKit
           []
         end
 
+        def revoked_keys_for(hostlist)
+          parse_file unless hosts_keys && hosts_hashes
+          return [] unless @has_markers && net_ssh_known_hosts.respond_to?(:revoked_keys_for)
+
+          @mutex.synchronize do
+            @revoked_keys[hostlist] ||= net_ssh_known_hosts.revoked_keys_for(hostlist)
+          end
+        end
+
         private
+
+        def net_ssh_known_hosts
+          @net_ssh_known_hosts ||= ::Net::SSH::KnownHosts.new(path)
+        end
 
         attr_reader :path
         attr_accessor :hosts_keys, :hosts_hashes
@@ -70,6 +92,13 @@ module SSHKit
 
         def parse_line(scanner, hosts_keys, hosts_hashes)
           return if empty_line?(scanner)
+
+          # Marker entries need net-ssh's matching and verification entry objects.
+          # Delegate the entire file so ordinary entries in it retain the same semantics.
+          if scanner.match?(/@/)
+            @has_markers = true
+            return
+          end
 
           hostlist = parse_hostlist(scanner)
           return unless supported_type?(scanner)
@@ -118,10 +147,14 @@ module SSHKit
         end
 
         def search_for(host, options = {})
-          keys = ::Net::SSH::KnownHosts.hostfiles(options).map do |path|
-            known_hosts_file(path).keys_for(host)
-          end.flatten
-          ::Net::SSH::HostKeys.new(keys, host, self, options)
+          files = ::Net::SSH::KnownHosts.hostfiles(options).map { |path| known_hosts_file(path) }
+          keys = files.map { |file| file.keys_for(host, options) }.flatten
+          if ::Net::SSH::HostKeys.method_defined?(:revoked?)
+            revoked_keys = files.map { |file| file.revoked_keys_for(host) }.flatten
+            ::Net::SSH::HostKeys.new(keys, host, self, options, revoked_keys)
+          else
+            ::Net::SSH::HostKeys.new(keys, host, self, options)
+          end
         end
 
         def add(*args)
